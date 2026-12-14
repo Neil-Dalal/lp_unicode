@@ -1,5 +1,5 @@
 import jwt from 'jsonwebtoken';
-import User from '../models/user.js';
+import User from '../models/User.js';
 //old verification with new role
 const verifyToken = async (req, res, next) => {
     try {

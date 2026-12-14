@@ -1,7 +1,7 @@
 import 'dotenv/config';
-import connectDB, { mongoose } from './config/config.js';
+import connectDB, { mongoose } from '../config/config.js';
 import bcrypt from 'bcrypt';
-import User from './models/user.js';
+import User from '../models/User.js';
 
 const email = process.argv[2];
 const name = process.argv[3] || 'Admin';

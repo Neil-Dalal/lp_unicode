@@ -1,14 +1,37 @@
 import mongoose from 'mongoose';
 
-//populate("seller") resolves the ref "User" against THIS project's mongoose registry
-//(Task 2's User model is registered on Task 2's copy, invisible from here),
-//so Task 3 carries its own minimal User model reading the same users collection
+//single source of truth for users: password and role live here, not in a second
+//partial model. everything that needs User imports this one file.
 const userSchema = new mongoose.Schema(
     {
-        name: { type: String },
-        email: { type: String }
+        name: {
+            type: String,
+            required: true,
+            trim: true
+        },
+        email: {
+            type: String,
+            required: true,
+            unique: true,
+            lowercase: true,
+            trim: true,
+            match: [/.+\@.+\..+/, "Please enter a valid email address"]
+        },
+        password: {
+            type: String,
+            required: true,
+            minLength: [8, "Password must be at least 8 characters long"]
+        },
+        role: {
+            type: String,
+            enum: ['buyer', 'seller', 'admin'],
+            default: 'buyer'
+        }
     },
-    { collection: 'users' }
+    {
+        timestamps: true,
+        collection: 'users'
+    }
 );
 
 export default mongoose.model('User', userSchema);

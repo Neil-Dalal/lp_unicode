@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
-//the seller ref points at "User" and populate resolves it on this project's mongoose registry
-import User from './user.js';
+//the seller ref points at "User"; importing the model registers it so populate can resolve it
+import './User.js';
 
 const auctionSchema = new mongoose.Schema(
     {

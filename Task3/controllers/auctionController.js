@@ -2,6 +2,9 @@ import Auction from '../models/Auction.js';
 import { uploadBuffer, destroyImage } from '../utils/cloudinaryUpload.js';
 import logger from '../config/logger.js';
 
+//hard ceiling so ?limit=999999 cannot ask mongo for the whole collection
+const MAX_PAGE_SIZE = 100;
+
 //status is a virtual so ?status=UPCOMING/ACTIVE/ENDED is translated into a time range query
 //gt=greater than gte=greater than or equal to and same with me lt and lte
 const statusFilter = (status) => {
@@ -50,8 +53,15 @@ const createAuction = async (req, res, next) => {
 const getAuctions = async (req, res, next) => {
     try {
         const { status, category, page, limit } = req.query;
-        const currentPage = Number(page) || 1;
-        const pageSize = Number(limit) || 10;
+
+        //query strings are untrusted input: ?page=abc, ?page=-5 and ?limit=999999
+        //are all valid strings and all produce a broken query
+        const parsedPage = Number.parseInt(page, 10);
+        const parsedLimit = Number.parseInt(limit, 10);
+        const currentPage = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+        const pageSize = Number.isInteger(parsedLimit) && parsedLimit > 0
+            ? Math.min(parsedLimit, MAX_PAGE_SIZE)
+            : 10;
 
         const query = {};
         const statusQuery = statusFilter(status);
@@ -141,20 +151,32 @@ const updateAuction = async (req, res, next) => {
             return res.status(400).json({ message: "End time must be after the start time" });
         }
 
-        //new images replace the old ones and the old files are removed from cloudinary
+        //upload replacements first, but keep the old urls: the row is not updated yet,
+        //so deleting now would destroy live images if the update below throws
+        const previousImages = [...checkAuction.images];
+
         if (req.files && req.files.length > 0) {
             const images = [];
             for (const file of req.files) {
                 const uploaded = await uploadBuffer(file.buffer);
                 images.push(uploaded.url);
             }
-            for (const oldUrl of checkAuction.images) {
-                await destroyImage(oldUrl);
-            }
             updates.images = images;
         }
 
         const updatedAuction = await Auction.findByIdAndUpdate(req.params.id, updates, { returnDocument: 'after', runValidators: true });
+
+        //only once the row is committed are the superseded files safe to remove, and a
+        //cloudinary failure here must not turn a successful update into a 500
+        if (updates.images) {
+            for (const oldUrl of previousImages) {
+                try {
+                    await destroyImage(oldUrl);
+                } catch (err) {
+                    logger.error({ err: err.message, oldUrl }, "Failed to delete superseded image");
+                }
+            }
+        }
 
         logger.info({ auctionId: updatedAuction._id, by: req.user.userId }, "Auction updated");
         res.status(200).json({

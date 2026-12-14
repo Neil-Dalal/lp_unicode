@@ -1,5 +1,5 @@
 import express from 'express';
-import { register, login, generateNewAccessToken } from '../controllers/logic.js';
+import { register, login, generateNewAccessToken } from '../controllers/authController.js';
 
 const router = express.Router();
 router.post('/register', register);

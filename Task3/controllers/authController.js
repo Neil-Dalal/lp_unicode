@@ -1,7 +1,7 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import sendEmail from '../utils/email.js';
-import User from '../models/user.js';
+import User from '../models/User.js';
 
 const generateNewAccessToken = async (req, res, next) => {
     try {
@@ -34,12 +34,12 @@ const login = async (req, res, next) => {
         const { email, password } = req.body;
         const checkUser = await User.findOne({ email });
 
-        if(!checkUser){
-           return res.status(400).json({ message: "Invalid username" });
+        if (!checkUser) {
+            return res.status(400).json({ message: "Invalid username" });
         }
 
         const checkPass = await bcrypt.compare(password, checkUser.password);
-        if(!checkPass){
+        if (!checkPass) {
             return res.status(400).json({ message: "Invalid password" });
         }
 
@@ -52,11 +52,11 @@ const login = async (req, res, next) => {
         const accessToken = jwt.sign(
             {
                 userId: checkUser._id
-             },
+            },
             process.env.JWT_SECRET,
             {
                 expiresIn: '15m'
-             }
+            }
         );
 
         const refreshToken = jwt.sign(
@@ -65,7 +65,8 @@ const login = async (req, res, next) => {
             },
             process.env.REFRESH_TOKEN_SECRET,
             {
-                expiresIn: '7d' }
+                expiresIn: '7d'
+            }
         );
 
         res.status(200).json({
@@ -102,9 +103,15 @@ const register = async (req, res, next) => {
             message: `Hello ${newUser.name}, thank you for registering!`
         });
 
+        //never echo the document back: it carries the password hash
         res.status(201).json({
             message: "User successfully registered!",
-            user: newUser
+            user: {
+                id: newUser._id,
+                name: newUser.name,
+                email: newUser.email,
+                role: newUser.role
+            }
         });
     } catch (error) {
         next(error);
